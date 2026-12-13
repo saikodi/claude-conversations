@@ -63,7 +63,8 @@ bash install.sh
 2. Copies the statusline snippet to `~/.claude/scripts/claude_conversations_statusline.sh`
 3. Creates `~/.claude/conversation_timestamps/` for per-session timestamp files
 4. Registers all three hooks in `~/.claude/settings.json`
-5. Appends conversation logging instructions to `~/.claude/CLAUDE.md`
+
+The logging instructions are **not** written to `~/.claude/CLAUDE.md`. They live inside the SessionStart hook instead, so the off switch (below) can keep them out of the context window entirely. The full format reference stays in this README.
 
 If `settings.json` already exists and `jq` is installed, the installer offers to auto-merge the hooks into your existing config (with a backup). Without `jq`, it prints the JSON you need to add manually.
 
@@ -163,6 +164,25 @@ export CLAUDE_CONV_INTERVAL=600  # 10 minutes instead of default 5
 
 Set this in your shell profile (`~/.bashrc`, `~/.zshrc`) so it persists across sessions.
 
+## The Off Switch
+
+Set `CONVERSATION_LOG=off` to disable logging completely:
+
+```bash
+export CONVERSATION_LOG=off
+```
+
+When off, all three hooks short-circuit on their first line. The SessionStart hook emits no instructions and seeds no timestamp, the PostToolUse hook fires no reminders, and the SessionEnd hook does nothing. Because the logging instructions live inside the SessionStart hook — not in `~/.claude/CLAUDE.md` — switching off removes them from the context window entirely. The cost of logging goes to **zero added tokens**, not just zero writes. Any value other than `off` (or leaving it unset) keeps logging on.
+
+### Why headless and local-model sub-agents should turn it off
+
+The logging rule is written for an interactive session where a human is building context worth preserving. It is the wrong default for:
+
+- **Headless / non-interactive runs** (`claude -p`, CI jobs, scheduled tasks, scripted pipelines). There is no human to say "bring it back to how it was," no multi-day thread to reconstruct, and often no meaningful working subfolder. The transcript is write-only noise, and the per-session timestamp files and reminders are pure overhead.
+- **Local-model and small-context sub-agents.** When a sub-agent runs on a local or smaller model, the ~1–1.5K tokens of logging instructions plus the periodic reminders eat a large fraction of a tight context budget, and the extra background writes compete for the model's limited generation budget. These agents are usually spawned to return one focused result, not to keep a durable journal — the parent session already owns the narrative.
+
+For those cases, set `CONVERSATION_LOG=off` in the environment that launches the agent (for example, export it before a headless invocation, or set it in the sub-agent's launch script). The interactive sessions where logging actually earns its keep stay unaffected.
+
 ### During the Session
 
 Claude logs the conversation incrementally in the background. State transitions are captured in a structured format:
@@ -250,8 +270,8 @@ No. Logs are never preloaded. Claude reads them on demand using targeted search 
 **Does this work with Claude Code's built-in memory?**
 Yes. They complement each other. Memory stores curated conclusions. Conversations store the full reasoning, failed approaches, and state transitions that memory does not capture.
 
-**Why two hooks instead of just CLAUDE.md instructions?**
-CLAUDE.md instructions are probabilistic — Claude reads them at session start but can forget during long sessions. The PostToolUse hook is deterministic enforcement. It checks a timestamp on every tool call and injects a reminder directly into Claude's context when the interval elapses. Claude cannot ignore what is in its active context.
+**Why hooks instead of just CLAUDE.md instructions?**
+Two reasons. First, enforcement: a static instruction (in CLAUDE.md or anywhere) is probabilistic — Claude reads it at session start but can forget during long sessions. The PostToolUse hook is deterministic. It checks a timestamp on every tool call and injects a reminder directly into Claude's context when the interval elapses, and Claude cannot ignore what is in its active context. Second, controllability: because the instructions live in the SessionStart hook rather than CLAUDE.md, the `CONVERSATION_LOG=off` switch can remove them from the context window entirely. Instructions baked into CLAUDE.md are loaded on every session no matter what and cannot be switched off without editing the file.
 
 **Can I share conversation logs with my team?**
 The logs are local by default. Team sharing is a future consideration that requires privacy filtering (people say things to Claude they would not say in a PR description). For now, this is a personal productivity tool.

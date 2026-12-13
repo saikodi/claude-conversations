@@ -7,10 +7,8 @@ set -e
 
 CLAUDE_DIR="$HOME/.claude"
 SETTINGS_FILE="$CLAUDE_DIR/settings.json"
-CLAUDE_MD="$CLAUDE_DIR/CLAUDE.md"
 SCRIPTS_DIR="$CLAUDE_DIR/scripts"
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
-SNIPPET_FILE="$REPO_DIR/claude-md-snippet.md"
 HOOK_FILE="$REPO_DIR/hooks/session_start.sh"
 POST_TOOL_HOOK="$REPO_DIR/hooks/post_tool_reminder.sh"
 SESSION_END_HOOK="$REPO_DIR/hooks/session_end.sh"
@@ -32,11 +30,6 @@ fi
 # Verify required files exist
 if [ ! -f "$HOOK_FILE" ]; then
     echo "  ERROR: Hook file not found at $HOOK_FILE"
-    exit 1
-fi
-
-if [ ! -f "$SNIPPET_FILE" ]; then
-    echo "  ERROR: CLAUDE.md snippet not found at $SNIPPET_FILE"
     exit 1
 fi
 
@@ -248,17 +241,10 @@ else
     fi
 fi
 
-# Append CLAUDE.md snippet
-if [ ! -f "$CLAUDE_MD" ]; then
-    cp "$SNIPPET_FILE" "$CLAUDE_MD"
-    echo "  [OK] Created $CLAUDE_MD with conversation logging instructions"
-elif grep -q "Conversation Logging" "$CLAUDE_MD" 2>/dev/null; then
-    echo "  [OK] Conversation logging instructions already in CLAUDE.md (skipped)"
-else
-    echo "" >> "$CLAUDE_MD"
-    cat "$SNIPPET_FILE" >> "$CLAUDE_MD"
-    echo "  [OK] Appended conversation logging instructions to $CLAUDE_MD"
-fi
+# NOTE: The logging instructions are NOT written to ~/.claude/CLAUDE.md.
+# They live in the SessionStart hook (hooks/session_start.sh) so they can be
+# switched off with CONVERSATION_LOG=off and add zero tokens when disabled.
+# Full format reference stays in this repo's README.md.
 
 echo ""
 echo "  Installation complete."
@@ -269,6 +255,10 @@ echo "  2. Claude will automatically log conversations to <your-working-folder>/
 echo "  3. Conversations are saved as YYYY-MM-DD.md with state transitions"
 echo "  4. Git repos get conversations/ added to .gitignore automatically"
 echo "  5. When you reference a past session, Claude searches the logs before saying 'I don't know'"
+echo ""
+echo "  To disable logging (e.g. headless or local-model sub-agents):"
+echo "    export CONVERSATION_LOG=off"
+echo "  When off, all three hooks no-op and add zero tokens to the session."
 echo ""
 echo "  For more info: https://github.com/saikodi/claude-conversations"
 echo ""

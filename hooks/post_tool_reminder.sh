@@ -6,6 +6,9 @@
 # Reads session_id from stdin JSON (passed by Claude Code) for per-session timestamp isolation.
 # Timestamp files live in ~/.claude/conversation_timestamps/ keyed by session_id.
 
+# Off switch — emit no reminder, add no tokens.
+[ "${CONVERSATION_LOG:-on}" = "off" ] && exit 0
+
 # Read stdin JSON and extract session_id
 INPUT=$(cat)
 SESSION_ID=$(echo "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)
@@ -44,6 +47,6 @@ if [ "$age" -ge "$INTERVAL" ]; then
     today=$(date +%Y-%m-%d)
     elapsed_min=$(( age / 60 ))
 
-    MSG="CONVERSATION LOG DUE (${elapsed_min}m since last write): Write conversation transcript to ./conversations/${today}.md now. Append to existing content if the file exists. Follow the transcript format in CLAUDE.md — verbatim quotes, tool calls, failed approaches, state transitions. Write asynchronously (background agent or run_in_background). Do NOT block the user's work."
+    MSG="CONVERSATION LOG DUE (${elapsed_min}m since last write): Write the conversation transcript to <active-working-subfolder>/conversations/${today}.md now (the subfolder you are actually working in, not necessarily the project root). Append to existing content if the file exists. Follow the transcript format from the SessionStart reminder — verbatim quotes, decisive tool calls, failed approaches, BEFORE/AFTER state transitions. Write asynchronously (background agent or run_in_background). Do NOT block the user's work."
     printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}' "$MSG"
 fi

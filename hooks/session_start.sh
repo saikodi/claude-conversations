@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
 # Claude Conversations — SessionStart hook
 # Fires at the beginning of every Claude Code session.
-# Creates the per-session timestamp baseline and reminds Claude to log.
+# Creates the per-session timestamp baseline and injects the logging instructions.
+#
+# This hook is the single source of truth for the logging rule: the full format
+# lives here (and in README.md), NOT in ~/.claude/CLAUDE.md. That keeps the rule
+# out of the context window entirely when logging is switched off.
+#
+# Switch: set CONVERSATION_LOG=off to disable. When off, this hook emits nothing
+# and seeds no timestamp, so zero tokens are added to the session.
 #
 # Reads session_id from stdin JSON (passed by Claude Code) for per-session timestamp isolation.
+
+# Off switch — emit nothing, do nothing, add no tokens.
+[ "${CONVERSATION_LOG:-on}" = "off" ] && exit 0
 
 # Read stdin JSON and extract session_id
 INPUT=$(cat)
@@ -17,4 +27,4 @@ if [ -n "$SESSION_ID" ]; then
     touch "$TIMESTAMP_DIR/.conv_last_write_$SESSION_ID" 2>/dev/null
 fi
 
-echo "CONVERSATION LOGGING ACTIVE: Log this session to <working-subfolder>/conversations/$(date +%Y-%m-%d).md — save to the subfolder you are actively working in. If the folder is a git repo, ensure conversations/ is in .gitignore."
+echo "CONVERSATION LOGGING ACTIVE — log this session as a verbatim transcript (not a summary) to <active-working-subfolder>/conversations/$(date +%Y-%m-%d).md. Save to the subfolder you are actually working in; create conversations/ if missing; append (do not overwrite) if the file exists; add conversations/ to .gitignore when the folder is a git repo. Capture: user messages quoted verbatim in blockquotes, your actual replies and reasoning, the tool calls/results that shaped decisions, failed approaches and why they failed, BEFORE/AFTER state transitions with the reason, and an open-threads/TODO section at the end. Write asynchronously (run_in_background or a background agent) — never block the user. Full format spec: README.md in the claude-conversations repo. Disable logging with CONVERSATION_LOG=off."
